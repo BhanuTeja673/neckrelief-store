@@ -3,12 +3,58 @@
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Star, Shield, Truck, RotateCcw, Zap, Heart, Clock, Smartphone } from "lucide-react"
-import { useState } from "react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Star, Shield, Truck, RotateCcw, Zap, Heart, Clock, Smartphone, X } from "lucide-react"
+import { useState, useEffect } from "react"
+import OrderForm from "@/components/forms/OrderForm"
+import EmailSubscribe from "@/components/forms/EmailSubscribe"
+import ReviewForm from "@/components/forms/ReviewForm"
 
 export default function Home() {
   const [quantity, setQuantity] = useState(1)
   const [showVideo, setShowVideo] = useState(false)
+  const [showOrderForm, setShowOrderForm] = useState(false)
+  const [showReviewForm, setShowReviewForm] = useState(false)
+  const [showEmailPopup, setShowEmailPopup] = useState(false)
+
+  const unitPrice = 49.99
+  const totalAmount = quantity * unitPrice
+
+  // Show email popup after 30 seconds
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowEmailPopup(true)
+    }, 30000)
+
+    return () => clearTimeout(timer)
+  }, [])
+
+  // Track page view
+  useEffect(() => {
+    fetch('/api/analytics', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: 'page_view',
+        page: '/',
+      })
+    }).catch(console.error)
+  }, [])
+
+  const handleAddToCart = () => {
+    // Track add to cart event
+    fetch('/api/analytics', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: 'add_to_cart',
+        page: '/',
+        metadata: { quantity, amount: totalAmount }
+      })
+    }).catch(console.error)
+
+    setShowOrderForm(true)
+  }
 
   return (
     <div className="min-h-screen bg-white">
@@ -47,7 +93,7 @@ export default function Home() {
               </div>
               
               <div className="flex flex-col sm:flex-row gap-4">
-                <Button size="lg" className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 text-lg">
+                <Button size="lg" className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 text-lg" onClick={handleAddToCart}>
                   Shop Now & Relax Today
                 </Button>
                 <Button 
@@ -211,6 +257,13 @@ export default function Home() {
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
               Trusted by 10,000+ Happy Customers
             </h2>
+            <Button 
+              variant="outline" 
+              onClick={() => setShowReviewForm(true)}
+              className="mb-8"
+            >
+              Share Your Experience
+            </Button>
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
@@ -290,7 +343,7 @@ export default function Home() {
                     NeckRelief™ Smart Heated Neck Massager
                   </h2>
                   <div className="flex items-center justify-center gap-4 mb-6">
-                    <span className="text-3xl font-bold text-blue-600">$49.99</span>
+                    <span className="text-3xl font-bold text-blue-600">${unitPrice}</span>
                     <span className="text-xl text-gray-500 line-through">$59.99</span>
                     <Badge className="bg-red-500 text-white">Save $10</Badge>
                   </div>
@@ -342,7 +395,7 @@ export default function Home() {
                     </div>
 
                     <div className="space-y-3">
-                      <Button size="lg" className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 text-lg">
+                      <Button size="lg" className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 text-lg" onClick={handleAddToCart}>
                         Order Yours Before Stock Runs Out
                       </Button>
                       <p className="text-center text-sm text-gray-600">
@@ -357,8 +410,28 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Guarantee Section */}
+      {/* Newsletter Signup */}
       <section className="py-16 bg-white">
+        <div className="container mx-auto px-4">
+          <div className="max-w-2xl mx-auto text-center">
+            <h2 className="text-3xl font-bold text-gray-900 mb-4">
+              Get 10% Off Your First Order
+            </h2>
+            <p className="text-gray-600 mb-8">
+              Subscribe to our newsletter for exclusive deals and wellness tips.
+            </p>
+            <EmailSubscribe 
+              source="footer"
+              placeholder="Enter your email for 10% off"
+              buttonText="Get Discount"
+              className="max-w-md mx-auto"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Guarantee Section */}
+      <section className="py-16 bg-gray-50">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
@@ -399,7 +472,7 @@ export default function Home() {
       </section>
 
       {/* FAQ Section */}
-      <section className="py-16 bg-gray-50">
+      <section className="py-16 bg-white">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
@@ -480,6 +553,53 @@ export default function Home() {
           </div>
         </div>
       </footer>
+
+      {/* Modals */}
+      <Dialog open={showOrderForm} onOpenChange={setShowOrderForm}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Complete Your Order</DialogTitle>
+          </DialogHeader>
+          <OrderForm 
+            quantity={quantity}
+            unitPrice={unitPrice}
+            totalAmount={totalAmount}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showReviewForm} onOpenChange={setShowReviewForm}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Share Your Experience</DialogTitle>
+          </DialogHeader>
+          <ReviewForm />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showEmailPopup} onOpenChange={setShowEmailPopup}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-center">Get 10% Off!</DialogTitle>
+            <button 
+              onClick={() => setShowEmailPopup(false)}
+              className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </DialogHeader>
+          <div className="text-center space-y-4">
+            <p className="text-gray-600">
+              Subscribe to our newsletter and get 10% off your first NeckRelief™ order!
+            </p>
+            <EmailSubscribe 
+              source="popup"
+              placeholder="Enter your email"
+              buttonText="Get 10% Off"
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
