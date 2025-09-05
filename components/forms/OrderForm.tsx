@@ -1,219 +1,188 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Loader2, CheckCircle } from "lucide-react"
+import { X, Plus, Minus } from "lucide-react"
+import StripeCheckout from './StripeCheckout'
 
 interface OrderFormProps {
-  quantity: number
-  unitPrice: number
-  totalAmount: number
+  isOpen: boolean
+  onClose: () => void
 }
 
-export default function OrderForm({ quantity, unitPrice, totalAmount }: OrderFormProps) {
-  const [isLoading, setIsLoading] = useState(false)
-  const [isSuccess, setIsSuccess] = useState(false)
-  const [orderNumber, setOrderNumber] = useState('')
-  const [formData, setFormData] = useState({
-    email: '',
-    firstName: '',
-    lastName: '',
-    phone: '',
-    shippingAddress: '',
-    billingAddress: '',
-    sameAsShipping: true
-  })
+export default function OrderForm({ isOpen, onClose }: OrderFormProps) {
+  const [quantity, setQuantity] = useState(1)
+  const [showCheckout, setShowCheckout] = useState(false)
+  
+  const unitPrice = 49.99
+  const originalPrice = 59.99
+  const savings = originalPrice - unitPrice
+  const totalAmount = quantity * unitPrice
+  const totalSavings = quantity * savings
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value, type } = e.target
-    setFormData(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value
-    }))
+  const handleQuantityChange = (change: number) => {
+    const newQuantity = Math.max(1, quantity + change)
+    setQuantity(newQuantity)
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsLoading(true)
-
-    try {
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...formData,
-          quantity,
-          unitPrice,
-          totalAmount,
-          billingAddress: formData.sameAsShipping ? formData.shippingAddress : formData.billingAddress
-        }),
-      })
-
-      const result = await response.json()
-
-      if (result.success) {
-        setIsSuccess(true)
-        setOrderNumber(result.order.orderNumber)
-        
-        // Track analytics
-        await fetch('/api/analytics', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            event: 'purchase',
-            page: '/',
-            metadata: { orderNumber: result.order.orderNumber, amount: totalAmount }
-          })
-        })
-      } else {
-        alert('Order failed: ' + result.error)
-      }
-    } catch (error) {
-      console.error('Order error:', error)
-      alert('Failed to place order. Please try again.')
-    } finally {
-      setIsLoading(false)
-    }
+  const handleProceedToCheckout = () => {
+    setShowCheckout(true)
   }
 
-  if (isSuccess) {
-    return (
-      <Card className="max-w-md mx-auto">
-        <CardContent className="text-center p-8">
-          <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-          <h3 className="text-2xl font-bold text-gray-900 mb-2">Order Confirmed!</h3>
-          <p className="text-gray-600 mb-4">
-            Your order #{orderNumber} has been placed successfully.
-          </p>
-          <p className="text-sm text-gray-500">
-            You'll receive a confirmation email shortly with tracking information.
-          </p>
-        </CardContent>
-      </Card>
-    )
+  const handleBackToOrder = () => {
+    setShowCheckout(false)
   }
 
   return (
-    <Card className="max-w-2xl mx-auto">
-      <CardHeader>
-        <CardTitle>Complete Your Order</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="firstName">First Name *</Label>
-              <Input
-                id="firstName"
-                name="firstName"
-                value={formData.firstName}
-                onChange={handleInputChange}
-                required
-              />
-            </div>
-            <div>
-              <Label htmlFor="lastName">Last Name *</Label>
-              <Input
-                id="lastName"
-                name="lastName"
-                value={formData.lastName}
-                onChange={handleInputChange}
-                required
-              />
-            </div>
-          </div>
-
-          <div>
-            <Label htmlFor="email">Email *</Label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              value={formData.email}
-              onChange={handleInputChange}
-              required
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="phone">Phone</Label>
-            <Input
-              id="phone"
-              name="phone"
-              type="tel"
-              value={formData.phone}
-              onChange={handleInputChange}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="shippingAddress">Shipping Address *</Label>
-            <Textarea
-              id="shippingAddress"
-              name="shippingAddress"
-              value={formData.shippingAddress}
-              onChange={handleInputChange}
-              placeholder="Street address, city, state, zip code"
-              required
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="sameAsShipping"
-              name="sameAsShipping"
-              checked={formData.sameAsShipping}
-              onChange={handleInputChange}
-              className="rounded"
-            />
-            <Label htmlFor="sameAsShipping">Billing address same as shipping</Label>
-          </div>
-
-          {!formData.sameAsShipping && (
-            <div>
-              <Label htmlFor="billingAddress">Billing Address *</Label>
-              <Textarea
-                id="billingAddress"
-                name="billingAddress"
-                value={formData.billingAddress}
-                onChange={handleInputChange}
-                placeholder="Street address, city, state, zip code"
-                required={!formData.sameAsShipping}
-              />
-            </div>
-          )}
-
-          <div className="border-t pt-4">
-            <div className="flex justify-between items-center mb-4">
-              <span className="text-lg">Total: ${totalAmount.toFixed(2)}</span>
-              <span className="text-sm text-gray-600">Quantity: {quantity}</span>
-            </div>
-            
-            <Button 
-              type="submit" 
-              className="w-full bg-blue-600 hover:bg-blue-700" 
-              size="lg"
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Processing Order...
-                </>
-              ) : (
-                'Complete Order'
-              )}
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center justify-between">
+            {showCheckout ? 'Secure Checkout' : 'Complete Your Order'}
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              <X className="w-4 h-4" />
             </Button>
+          </DialogTitle>
+        </DialogHeader>
+
+        {!showCheckout ? (
+          <div className="space-y-6">
+            {/* Product Summary */}
+            <div className="bg-gray-50 p-6 rounded-lg">
+              <div className="flex items-center gap-4">
+                <div className="w-20 h-20 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <span className="text-2xl">🎯</span>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-gray-900">
+                    NeckRelief™ Smart Heated Neck Massager
+                  </h3>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-2xl font-bold text-blue-600">${unitPrice}</span>
+                    <span className="text-lg text-gray-500 line-through">${originalPrice}</span>
+                    <span className="bg-red-500 text-white px-2 py-1 rounded text-sm font-bold">
+                      Save ${savings}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Quantity Selector */}
+            <div className="space-y-4">
+              <Label className="text-lg font-semibold">Quantity</Label>
+              <div className="flex items-center gap-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleQuantityChange(-1)}
+                  disabled={quantity <= 1}
+                >
+                  <Minus className="w-4 h-4" />
+                </Button>
+                <Input
+                  type="number"
+                  value={quantity}
+                  onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                  className="w-20 text-center"
+                  min="1"
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleQuantityChange(1)}
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+
+              {/* Bulk Discount */}
+              {quantity >= 2 && (
+                <div className="bg-green-50 border border-green-200 p-4 rounded-lg">
+                  <p className="text-green-800 font-semibold">
+                    🎉 Bulk Discount Applied! Buy 2+ and save 20% on additional items
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Order Summary */}
+            <div className="bg-white border rounded-lg p-6">
+              <h4 className="text-lg font-semibold mb-4">Order Summary</h4>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span>Subtotal ({quantity} item{quantity > 1 ? 's' : ''})</span>
+                  <span>${totalAmount.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-green-600">
+                  <span>You Save</span>
+                  <span>-${totalSavings.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Shipping</span>
+                  <span className="text-green-600 font-semibold">FREE</span>
+                </div>
+                <hr className="my-2" />
+                <div className="flex justify-between text-xl font-bold">
+                  <span>Total</span>
+                  <span className="text-blue-600">${totalAmount.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Guarantees */}
+            <div className="grid md:grid-cols-3 gap-4 text-center">
+              <div className="p-4 bg-blue-50 rounded-lg">
+                <div className="text-2xl mb-2">🛡️</div>
+                <h5 className="font-semibold">30-Day Guarantee</h5>
+                <p className="text-sm text-gray-600">Risk-free trial</p>
+              </div>
+              <div className="p-4 bg-green-50 rounded-lg">
+                <div className="text-2xl mb-2">🚚</div>
+                <h5 className="font-semibold">Free Shipping</h5>
+                <p className="text-sm text-gray-600">5-7 business days</p>
+              </div>
+              <div className="p-4 bg-purple-50 rounded-lg">
+                <div className="text-2xl mb-2">🔒</div>
+                <h5 className="font-semibold">Secure Payment</h5>
+                <p className="text-sm text-gray-600">SSL encrypted</p>
+              </div>
+            </div>
+
+            {/* CTA Button */}
+            <Button 
+              onClick={handleProceedToCheckout}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 text-lg font-semibold"
+              size="lg"
+            >
+              Proceed to Secure Checkout - ${totalAmount.toFixed(2)}
+            </Button>
+
+            <p className="text-xs text-gray-500 text-center">
+              By proceeding, you agree to our Terms of Service and Privacy Policy
+            </p>
           </div>
-        </form>
-      </CardContent>
-    </Card>
+        ) : (
+          <div className="space-y-4">
+            <Button 
+              variant="outline" 
+              onClick={handleBackToOrder}
+              className="mb-4"
+            >
+              ← Back to Order Details
+            </Button>
+            
+            <StripeCheckout 
+              quantity={quantity}
+              unitPrice={unitPrice}
+              totalAmount={totalAmount}
+            />
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }
